@@ -47,8 +47,8 @@ if(!q)body=stats+grid(card('순자산 추이 <small style="float:right">최근 6
 if(!q&&d.a.some(a=>pension(a)&&!included(a)))body+='<p>연금계좌 '+won(s.b.reduce((n,x,i)=>n+(included(d.a[i])?0:x),0))+' 제외 · '+btn('포함 설정','go(2)')+'</p>'
 if(!q&&d.a.some(a=>included(a)&&positions(a).length))body+='<br>'+card('보유 종목 · 현재 '+btn('관리 ›','go(2)'),row('평가액',won(total(d.a.filter(included).flatMap(positions),value)))+'<small>'+esc(notice)+' · 자산·부채에서 기준일 확인</small>')
 if(q===1)body=stats+'<br>'+card('월별 거래 <small>금액을 눌러 수정</small>',tx||empty)
-if(q===2)body=grid([0,1].map(k=>card((k?'부채  ':'자산 합계  ')+won(k?s.debt:s.assets),d.a.map(([n,v,t],i)=>t===k&&!pension(d.a[i])?row(esc(n)+(d.a[i][3]?'<br><small>'+cashLabel(d.a[i])+' '+won(s.b[i]-investment(d.a[i],m))+' · 종목 '+won(investment(d.a[i],m))+'</small>':''),btn(won(s.b[i])+' · 수정','edit(2,'+i+')')):'').join('')||(k?empty:'<p>일반 계좌가 없어요.</p>'))).join(''))+pensionPanel(s)+'<p>시작 잔액에 선택한 달 말까지의 거래를 반영해요. 수정 버튼에서 시작 금액과 계좌 이름을 변경할 수 있어요.</p>'
-if(q===2)body+=portfolio()
+if(q===2)body=grid([0,1].map(k=>card((k?'부채  ':'자산 합계  ')+won(k?s.debt:s.assets),d.a.map(([n,v,t],i)=>t===k&&!pension(d.a[i])?row(esc(n)+(!k&&!d.a[i][3]?'<br><small>'+kinds[bank(d.a[i])?.type||0]+'</small>':'')+(d.a[i][3]?'<br><small>'+cashLabel(d.a[i])+' '+won(s.b[i]-investment(d.a[i],m))+' · 종목 '+won(investment(d.a[i],m))+'</small>':''),btn(won(s.b[i])+' · 수정','edit(2,'+i+')')):'').join('')||(k?empty:'<p>일반 계좌가 없어요.</p>'))).join(''))+pensionPanel(s)+'<p>시작 잔액에 선택한 달 말까지의 거래를 반영해요. 수정 버튼에서 시작 금액과 계좌 이름을 변경할 수 있어요.</p>'
+if(q===2)body+=bankPanel()+portfolio()
 if(q===3)body=card('계좌별 목표',goals||empty)
 if(q===4){let [a,b,c,y]=d.p,r=12*(a-b)+c;body=grid(card('예상 순자산', '<small>'+y+'년 후</small><h3>'+won(s.net+y*r)+'</h3>'+Array.from({length:y},(_,i)=>row(+m.slice(0,4)+i+1+'년 '+m.slice(5)+'월',won(s.net+(i+1)*r))).join(''))+card('계산 조건',['월 실수령액','월 소비·이자','연간 상여금','예측 기간'].map((n,i)=>row(n,i===3?y+'년':won(d.p[i]))).join('')+'<p>현재 순자산에 매년 '+won(r)+'씩 반영해요. 저축과 원금상환은 소비에서 제외하세요. 수익률과 물가 변동은 반영하지 않아요.</p>'))}
 if(q===5)body=card('이 브라우저에 저장된 '+(demo?'예시 기록':'내 기록'),'<p>다른 기기에서 사용하거나 브라우저 데이터를 지우기 전에 백업하세요. 백업 파일은 암호화되지 않습니다.</p>'+btn('JSON 백업','backup()','primary')+' <label>JSON 복원<input type=file accept=".json" onchange="restore(this)"></label>')
@@ -57,17 +57,18 @@ function toggle(){demo=!demo;localStorage.moaFinanceMode=demo?'demo':'real';load
 function edit(k,id=-1){
 if((k===1||k===3)&&!d.a.length){alert('먼저 계좌를 등록해 주세요.');go(2);return edit(2)}
 let arr=[null,d.t,d.a,d.g][k],r=k===4?d.p:arr[id]||[],names=d.a.map(a=>a[0]+(a[2]?' (부채)':'')),nums=['월 실수령액','월 소비·이자','연간 상여금','예측 기간 (1~30년)']
-function field(n,i,t='number',v='',min=0){let val=r[i]??v;return '<label>'+n+(Array.isArray(t)?'<select name=x'+i+'>'+t.map((a,j)=>'<option value='+j+(val===j?' selected':'')+'>'+esc(a)+'</option>').join('')+'</select>':'<input required name=x'+i+' type='+t+' value="'+esc(val)+'" '+(t==='number'?'min='+min+' max='+(k===4&&i===3?30:9999999999999):'maxlength=35')+'>')+'</label>'}
-form.innerHTML='<h2>'+['','거래','계좌','목표','계산 조건'][k]+'</h2>'+[null,field('거래일',0,'date',today().startsWith(m)?today():m+'-01')+field('유형',1,types)+field('항목명 (지출 구성 기준)',2,'text')+field('금액 (원)',3,'number','',1)+field('자산 계좌',4,names)+field('상대 계좌 (이체·상환·차입)',5,names),field('이름',0,'text')+field('시작 잔액 (원)',1,'number',0)+field('구분',2,['자산','부채'])+field('계좌 유형 (부채는 일반 선택)',3,kinds)+'<small id=cashHelp></small>',field('목표 이름',0,'text')+field('연결 계좌',1,names)+field('목표액 또는 상환 전 총원금',2,'number','',1),nums.map((n,i)=>field(n,i,'number',0,i===3?1:0)).join('')][k]+'<div class=flex>'+btn('취소','box.close()')+(id>=0?'<button type=button class="link down" id=del>삭제</button>':'')+'<button class=primary>저장</button></div>'
+function field(n,i,t='number',v='',min=0){let val=r[i]??v;return '<label>'+n+(Array.isArray(t)?'<select name=x'+i+'>'+(t===kinds?[0,5,6,7,1,2,4,3]:t.map((_,j)=>j)).map(j=>'<option value='+j+(val===j?' selected':'')+'>'+esc(t[j])+'</option>').join('')+'</select>':'<input required name=x'+i+' type='+t+' value="'+esc(val)+'" '+(t==='number'?'min='+min+' max='+(k===4&&i===3?30:9999999999999):'maxlength=35')+'>')+'</label>'}
+form.innerHTML='<h2>'+['','거래','계좌','목표','계산 조건'][k]+'</h2>'+[null,field('거래일',0,'date',today().startsWith(m)?today():m+'-01')+field('유형',1,types)+field('항목명 (지출 구성 기준)',2,'text')+field('금액 (원)',3,'number','',1)+field('자산 계좌',4,names)+field('상대 계좌 (이체·상환·차입)',5,names),field('이름',0,'text')+field('시작 잔액 (원)',1,'number',0)+field('구분',2,['자산','부채'])+field('계좌 유형',3,kinds)+'<small id=cashHelp></small>',field('목표 이름',0,'text')+field('연결 계좌',1,names)+field('목표액 또는 상환 전 총원금',2,'number','',1),nums.map((n,i)=>field(n,i,'number',0,i===3?1:0)).join('')][k]+'<div class=flex>'+btn('취소','box.close()')+(id>=0?'<button type=button class="link down" id=del>삭제</button>':'')+'<button class=primary>저장</button></div>'
 if(k===2&&form.elements){
 let type=form.elements.x3,amount=form.elements.x1,help=$('cashHelp')
 let category=form.elements.x2
 type.parentNode.after(amount.parentNode)
 help.insertAdjacentHTML('afterend',pensionCheck(-1,r))
-category.onchange=()=>{if(+category.value)type.value='0';type.disabled=!!+category.value;type.onchange()}
-type.onchange=()=>{let v=+type.value;amount.parentNode.firstChild.textContent=v?'시작 '+cashLabel([0,0,0,v])+' (원)':'시작 잔액 (원)'
+let updateBank=setupBank(r,type)
+category.onchange=()=>{if(+category.value)type.value='0';type.parentNode.hidden=type.disabled=!!+category.value;type.onchange()}
+type.onchange=()=>{updateBank();let v=bankTypes.includes(+type.value)?0:+type.value;amount.parentNode.firstChild.textContent=v?'시작 '+cashLabel([0,0,0,v])+' (원)':'시작 잔액 (원)'
 $('pInclude').parentNode.hidden=![2,4].includes(v);amount.required=!v;amount.placeholder='0'
-help.textContent=v?'현금만 입력하세요. 0원 또는 빈칸으로도 등록할 수 있어요. 종목은 저장 후 추가하세요.':''
+help.textContent=bankTypes.includes(+type.value)?'시작 잔액에는 장부 시작 시점의 원금을 입력하세요. 예정액은 자동 입금되지 않아요.':v?'현금만 입력하세요. 0원 또는 빈칸으로도 등록할 수 있어요. 종목은 저장 후 추가하세요.':''
 };category.onchange()}
 let used=()=>k===2&&(positions(r).length||d.t.some(t=>t[4]===id||t[1]>1&&t[1]<5&&t[5]===id)||d.g.some(g=>g[1]===id))
 if(id>=0)$('del').onclick=()=>{if(used())return alert('연결된 거래나 목표가 있어요.');if(confirm('삭제할까요?')){arr.splice(id,1);if(k===2){for(let t of d.t){if(t[4]>id)t[4]--;if(t[5]>id)t[5]--}for(let g of d.g)if(g[1]>id)g[1]--}save()}}
@@ -78,22 +79,67 @@ if(k===1){let [date,t,n,v,i,j]=a;if(d.a[i][2]||t>1&&t<5&&(j===i||d.a[j][2]!==Num
 if(used()&&a[2]!==r[2]&&!(r[2]===1&&r[1]===0&&r[3]===0&&a[3]&&!positions(r).length&&!d.t.some(tx=>tx[5]===id&&[3,4].includes(tx[1]))))return alert('연결된 계좌의 구분은 변경할 수 없어요.')
 if(k===2){
 if(![0,1].includes(a[2])||!Number.isSafeInteger(a[1])||a[1]<0||!kinds[a[3]])return alert('계좌 구분과 금액을 확인하세요.')
+let plan=null;if(bankTypes.includes(a[3])){plan=readBank(a[3]);if(!validBank(plan))return alert('가입일보다 늦은 만기일을 선택하세요. 최대 기간은 100년입니다.');a[3]=0}
 if(a[2]&&a[3])return alert('부채는 일반 유형을 선택하세요.')
 if(positions(r).length&&r[3]!==a[3])return alert('종목이 있는 계좌의 유형은 변경할 수 없어요.')
-a.push(positions(r),r[5]||{});if(pension(a))a.push($('pInclude').checked!==false);let i=id<0?arr.length:id;arr[i]=a;page=2;save();return}
+a.push(positions(r),r[5]||{});if(plan)a.push(plan);if(pension(a))a.push($('pInclude').checked!==false);let i=id<0?arr.length:id;arr[i]=a;page=2;save();return}
 if(k===4)d.p=a;else arr[id<0?arr.length:id]=a;save()};box.showModal()}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='moa-'+(demo?'sample-':'')+today()+'.json';a.click()}
 async function restore(el){try{let z=JSON.parse(await el.files[0].text()),num=v=>Number.isSafeInteger(v)&&v>=0,str=v=>typeof v==='string',idx=i=>num(i)&&!!z.a[i]
 z.a=z.a.map(repairAccount);if(!z.a.every(validAccount)||!z.a.every(([n,v,k])=>str(n)&&num(v)&&[0,1].includes(k))||!z.t.every(([h,k,n,v,i,j])=>str(h)&&/^\d{4}-\d\d-\d\d$/.test(h)&&num(k)&&k<7&&str(n)&&num(v)&&idx(i)&&num(j)&&(k<2||k>=5||idx(j)))||!z.g.every(([n,i,v])=>str(n)&&idx(i)&&num(v)&&v)||z.p.length!==4||!z.p.every(num)||!z.p[3]||z.p[3]>30)throw Error()
 if(confirm('현재 '+(demo?'예시':'개인')+' 장부 전체를 백업 내용으로 교체할까요?')){d=z;save()}}catch{alert('모아 백업 파일을 확인해 주세요.')}}
-const kinds=['일반 자산','NH투자증권 · 일반','NH투자증권 · IRP','가상자산 지갑','연금계좌'],markets=['국내 주식','국내 상장 ETF','가상자산','기타 상품 · 수동'],feeds=['FDR · KRX','ETF 공개 자료','업비트 KRW','직접 입력']
+const kinds=['일반(입출금)','NH투자증권 · 일반','NH투자증권 · IRP','가상자산 지갑','연금계좌','일반(적금)','일반(정기예금)','일반(파킹통장)'],markets=['국내 주식','국내 상장 ETF','가상자산','기타 상품 · 수동'],feeds=['FDR · KRX','ETF 공개 자료','업비트 KRW','직접 입력']
 const positions=a=>a[4]||[],value=h=>h.qty*h.price,cost=h=>h.qty*h.avg,total=(a,fn)=>a.reduce((s,h)=>s+fn(h),0),prec=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:12}),cur=()=>today().slice(0,7)
 function snapshot(){for(let a of d.a)if(a[3]){a[5]??={};a[5][cur()]=Math.round(total(positions(a),value))}}
 function investment(a,month){if(!a[3])return 0;return month>=cur()?Math.round(total(positions(a),value)):a[5]?.[month]||0}
+const bankTypes=[5,6,7],bank=a=>a[3]===0&&bankTypes.includes(a[6]?.type)?a[6]:null
+function validBank(q){
+return q&&bankTypes.includes(q.type)&&[q.monthly,q.support,q.future].every(n=>Number.isSafeInteger(n)&&n>=0)&&Number.isFinite(q.rate)&&q.rate>=0&&q.rate<=100&&typeof q.government==='boolean'&&typeof q.start==='string'&&typeof q.end==='string'&&(q.type===7||(q.start<q.end&&[q.start,q.end].every(x=>/^\d{4}-\d\d-\d\d$/.test(x)&&Number.isFinite(Date.parse(x)))&&Date.parse(q.end)-Date.parse(q.start)<366*100*86400000))}
+function setupBank(r,type){
+let q=bank(r)||{}
+let num=(id,label,step=1,max=9999999999999)=>'<label>'+label+'<input id="bk'+id+'" type=number min=0 step="'+step+'" max="'+max+'" value="'+esc(q[id]??0)+'" required></label>'
+let date=(id,label)=>'<label>'+label+'<input type=date id="bk'+id+'" value="'+esc(q[id]??'')+'" required></label>'
+$('cashHelp').insertAdjacentHTML('afterend','<div id=bankForm hidden>'+num('rate','연이율 (%)','any',100)+'<div id=bankTerm>'+date('start','가입일')+date('end','만기일')+'</div><div id=bankPay>'+num('monthly','월 납입 예정액 (원)')+'</div><label class=pcheck><input type=checkbox id=bkgov '+(q.government?'checked':'')+'>정부 지원금 적용</label><div id=bankGov>'+num('support','누적 지원금 (원)')+'<div id=bankFuture>'+num('future','향후 월 지원금 (원)')+'</div><small>지급이 끝났다면 월 지원금은 0원으로 두세요. 원금에 이미 포함된 지원금은 제외하세요.</small></div></div>')
+if(q)type.value=String(q.type)
+function update(){
+let v=+type.value,active=bankTypes.includes(v),gov=$('bkgov').checked
+for(let [id,show] of [['bankForm',active],['bankTerm',v!==7],['bankPay',v===5],['bankGov',gov],['bankFuture',v===5]])$(id).hidden=!show
+for(let el of $('bankForm').querySelectorAll('input'))el.disabled=!!el.closest('[hidden]')
+}
+$('bkgov').onchange=update
+return update
+}
+function readBank(type){
+let government=$('bkgov').checked,amount=k=>Number($('bk'+k).value)
+return {type,government,rate:amount('rate'),start:type===7?'':$('bkstart').value,end:type===7?'':$('bkend').value,monthly:type===5?amount('monthly'):0,support:government?amount('support'):0,future:government&&type===5?amount('future'):0}
+}
+function estimate(q,principal,asOf=today()){
+let rate=q.rate/100
+if(q.type===7)return {daily:principal*rate/365}
+let start=new Date(q.start),end=new Date(q.end),days=(a,b)=>(b-a)/86400000,elapsed=0,left=0,pastDays=0,nextDays=0
+if(q.type===5){
+for(let i=0;i<1201;i++){
+let dt=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+i,1))
+dt.setUTCDate(Math.min(start.getUTCDate(),new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate()))
+if(dt>=end)break
+if(dt.toISOString().slice(0,10)<=asOf){elapsed++;pastDays+=days(dt,end)}else{left++;nextDays+=days(dt,end)}
+}}
+let interest=Math.round(rate/365*(principal*(elapsed?pastDays/elapsed:days(start,end))+q.monthly*nextDays)),support=q.support+left*q.future,paid=principal+left*q.monthly
+return {interest,support,left,paid,amount:paid+interest+support}
+}
+function bankPanel(){
+let now=calc(cur()),cards=d.a.map((a,i)=>{
+let q=bank(a);if(!q)return ''
+let v=now.b[i],x=estimate(q,v),term=q.type!==7
+return '<div style="border-top:1px solid #e6ebef;padding:16px 0"><div class=flex><b>'+esc(a[0])+' <em>'+kinds[q.type]+'</em></b>'+btn('조건 수정','edit(2,'+i+')')+'</div><p>현재 잔액 '+won(v)+' · 연 '+q.rate+'%'+(term?'<br>'+esc(q.start)+' ~ '+esc(q.end):'')+'</p>'+(q.type===5?row('월 납입 예정액',won(q.monthly))+row('남은 납입 횟수',x.left+'회'):'')+(q.government?row('누적 지원금',won(q.support))+(q.type===5?row('향후 월 지원금',won(q.future))+row('만기 예상 지원금 합계',won(x.support)):''):'')+(term?row('만기 예상 원금',won(x.paid))+row('예상 이자 · 세전',won(x.interest))+row('예상 만기액 · 세전',won(x.amount)):row('하루 예상 이자 · 세전',won(x.daily)))+'</div>'
+}).join('')
+return cards?'<br>'+card('예금·적금 현황 <small>오늘 기준</small>',cards+'<small>자산 합계에는 장부 잔액만 반영합니다. 납입은 이체로 기록하세요. 지원금은 예상액에만 반영하며 별도 이자는 계산하지 않습니다. 적금은 가입일부터 매월 같은 날 납입하고 오늘까지의 원금을 균등 납입한 것으로 추정합니다. 이자는 연 365일 기준 단리이며 파킹통장은 현재 잔액 전체에 같은 금리를 적용합니다.</small>'):''
+}
+
 function validAccount(a){
-if(!Array.isArray(a)||a.length>7||(a.length===7&&(!pension(a)||typeof a[6]!=='boolean')))return false
+if(!Array.isArray(a)||a.length>7||(a.length===7&&!(pension(a)?typeof a[6]==='boolean':a[3]===0&&a[2]===0&&validBank(a[6]))))return false
 if(a.length===3)return true
-return kinds.includes(kinds[a[3]])&&Number.isInteger(a[3])&&(!a[3]||!a[2])&&Array.isArray(a[4])&&a[4].every(h=>Number.isInteger(h.type)&&markets[h.type]&&typeof h.code==='string'&&typeof h.name==='string'&&typeof h.asof==='string'&&[h.qty,h.avg,h.price].every(n=>Number.isFinite(n)&&n>=0)&&h.qty>0&&h.price>0)&&!!a[5]&&typeof a[5]==='object'&&!Array.isArray(a[5])&&Object.values(a[5]).every(Number.isSafeInteger)}
+return a[3]<5&&kinds.includes(kinds[a[3]])&&Number.isInteger(a[3])&&(!a[3]||!a[2])&&Array.isArray(a[4])&&a[4].every(h=>Number.isInteger(h.type)&&markets[h.type]&&typeof h.code==='string'&&typeof h.name==='string'&&typeof h.asof==='string'&&[h.qty,h.avg,h.price].every(n=>Number.isFinite(n)&&n>=0)&&h.qty>0&&h.price>0)&&!!a[5]&&typeof a[5]==='object'&&!Array.isArray(a[5])&&Object.values(a[5]).every(Number.isSafeInteger)}
 const last=[0,0,0],cache=[new Map(),new Map(),new Map()],fault=[false,false,false]
 let busy=false,notice=''
 async function readURL(url,json=true){let r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000),cache:'no-cache'});if(!r.ok)throw Error(String(r.status));return json?r.json():r.text()}
