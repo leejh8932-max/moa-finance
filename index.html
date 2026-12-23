@@ -5,7 +5,7 @@
 </style>
 <aside><strong><i>↗</i>moa</strong><nav id=nav></nav></aside><main id=app></main><dialog id=box><form id=form></form></dialog>
 <script>
-const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('ko-KR'),won=n=>fmt(n)+'원',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),today=()=>new Date(Date.now()+32400000).toISOString().slice(0,10),pages=['대시보드','거래 내역','자산·부채','재무 목표','미래 계획','데이터 관리'],icons=['M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z','M3 7H21L16 2M21 17H3L8 22','M3 6V20H21V6ZM3 6L17 2V6M21 11H14V15H21','M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M12 7A5 5 0 1 0 12 17A5 5 0 1 0 12 7','M3 20V14M10 20V10M17 20V6M3 10L18 2H12','M4 4H20V20H4ZM8 4V10H16V4M8 20V14H16V20'],types=['수입','지출','이체','원금상환','차입'],colors=['#06a78e','#6389e7','#ffb864','#a28be4','#eb8094','#91b6bf']
+const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('ko-KR'),won=n=>fmt(n)+'원',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),today=()=>new Date(Date.now()+32400000).toISOString().slice(0,10),pages=['대시보드','거래 내역','자산·부채','재무 목표','미래 계획','데이터 관리'],icons=['M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z','M3 7H21L16 2M21 17H3L8 22','M3 6V20H21V6ZM3 6L17 2V6M21 11H14V15H21','M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M12 7A5 5 0 1 0 12 17A5 5 0 1 0 12 7','M3 20V14M10 20V10M17 20V6M3 10L18 2H12','M4 4H20V20H4ZM8 4V10H16V4M8 20V14H16V20'],types=['수입','지출','이체','원금상환','차입','잔액 증가','잔액 감소'],colors=['#06a78e','#6389e7','#ffb864','#a28be4','#eb8094','#91b6bf']
 let demo=localStorage.moaFinanceMode==='demo',page=0,m,d
 function shift(n){return new Date(Date.parse(m+'-01')+0).toISOString() && new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-1+n,1)).toISOString().slice(0,7)}
 function seed(){return {a:[['예시 통장',1000000,0]],t:[['2026-12-01',0,'예시 수입',2000000,0,0],['2026-12-02',1,'예시 식비',100000,0,0]],g:[],p:[2000000,100000,0,3]}}
@@ -13,7 +13,7 @@ function load(){m=demo?'2026-12':today().slice(0,7);d=JSON.parse(localStorage['m
 function save(){snapshot();try{if(localStorage.getItem('moaFinance1'+demo)!==savedRaw){alert('다른 탭에서 변경되었어요. 새로고침 후 다시 시도하세요.');return}localStorage['moaFinance1'+demo]=JSON.stringify(d);savedRaw=JSON.stringify(d)}catch{alert('저장 실패 · JSON 백업을 받아 주세요.')}box.close();go(page)}
 function calc(month){let b=d.a.map(x=>x[1]),inc=0,out=0,c={}
 for(let [date,k,n,v,i,j] of d.t){let h=date.slice(0,7);if(h>month)continue
-b[i]+=k===0||k===4?v:-v;if(k>1)b[j]+=k===3?-v:v
+b[i]+=k===0||k===4||k===5?v:-v;if(k>1&&k<5)b[j]+=k===3?-v:v
 if(h===month){if(!k)inc+=v;if(k===1){out+=v;c[' '+n]=(c[' '+n]||0)+v}}}
 b=b.map((v,i)=>v+investment(d.a[i],month));let assets=0,debt=0;b.forEach((v,i)=>d.a[i][2]?debt+=v:assets+=v);return {b,inc,out,c,assets,debt,net:assets-debt}}
 const btn=(s,f,c='link')=>'<button type=button class="'+c+'" onclick="'+f+'">'+s+'</button>',card=(s,h)=>'<section><h2>'+s+'</h2>'+h+'</section>',grid=(h,c='')=>'<div class="grid '+c+'">'+h+'</div>',empty='<p>등록된 내역이 없어요.</p>',row=(a,b)=>'<div class=row><div>'+a+'</div><b>'+b+'</b></div>'
@@ -24,14 +24,14 @@ if(a.length>5)a=[...a.slice(0,5),['기타 합계',a.slice(5).reduce((n,r)=>n+r[1
 return '<div class=ring style="background:conic-gradient('+a.map(([n,v],i)=>colors[i]+' '+p+'% '+(p+=100*v/s.out)+'%').join(',')+')"><div><small>총 지출</small><b>'+won(s.out)+'</b></div></div>'+a.map(([n,v],i)=>'<div class=flex><span><span style="color:'+colors[i]+'">●</span> '+esc(n)+'</span><b>'+fmt(v)+' <small>원</small></b></div>').join('')}
 function go(q){page=q;let s=calc(m),diff=s.net-calc(shift(-1)).net
 $('nav').innerHTML=pages.map((n,i)=>btn('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg>'+n,'go('+i+')',q===i?'active':'')).join('')
-let tx=d.t.map((r,i)=>[r,i]).filter(([r])=>r[0].startsWith(m)).sort(([a],[b])=>b[0].localeCompare(a[0])).slice(0,q?Infinity:5).map(([[date,k,n,v,i,j],id])=>row('<b>'+esc(n)+'</b><br><small>'+date.slice(5)+' · '+types[k]+' · '+esc(d.a[i][0])+(k>1?' → '+esc(d.a[j][0]):'')+'</small>',btn((k===0?'+':k===1?'−':'')+won(v)+'  ›','edit(1,'+id+')','link '+(k===0?'up':k===1?'down':'')))).join('')
+let tx=d.t.map((r,i)=>[r,i]).filter(([r])=>r[0].startsWith(m)).sort(([a],[b])=>b[0].localeCompare(a[0])).slice(0,q?Infinity:5).map(([[date,k,n,v,i,j],id])=>row('<b>'+esc(n)+'</b><br><small>'+date.slice(5)+' · '+types[k]+' · '+esc(d.a[i][0])+(k>1&&k<5?' → '+esc(d.a[j][0]):'')+'</small>',btn((k===0||k===5?'+':k===1||k===6?'−':'')+won(v)+'  ›','edit(1,'+id+')','link '+(k===0?'up':k===1?'down':'')))).join('')
 let goals=d.g.map(([n,i,v],id)=>{let x=d.a[i][2]?v-s.b[i]:s.b[i],p=Math.max(0,Math.min(100,x/v*100));return '<div class=flex><b>'+esc(n)+'</b>'+btn(p.toFixed(1)+'% ›','edit(3,'+id+')','link up')+'</div><small>'+won(x)+' / '+won(v)+'</small><progress max=100 value="'+p+'"></progress>'}).join('')
 let stats=grid([['순자산',s.net,'전월 대비 '+(diff>0?'+':'')+won(diff)],['<em>↙</em> 월 수입',s.inc,'수입 − 지출  '+won(s.inc-s.out)],['<em style="background:#fff1eb;color:coral">↗</em> 월 지출',s.out,'수입 대비 '+(s.inc?Math.round(s.out/s.inc*100)+'%':'—')]].map(([a,b,c])=>'<section>'+a+'<h3>'+won(b)+'</h3><small>'+c+'</small></section>').join(''),'stats')
 let body=''
 if(!q)body=stats+grid(card('순자산 추이 <small style="float:right">최근 6개월 · 만원</small>',chart())+card('지출 구성',donut(s)))+grid(card('최근 거래 '+btn('전체 보기 ›','go(1)'),tx||empty)+card('재무 목표 '+btn('관리 ›','go(3)'),goals||empty))
 if(!q&&d.a.some(a=>positions(a).length))body+='<br>'+card('보유 종목 · 현재 '+btn('관리 ›','go(2)'),row('평가액',won(total(d.a.flatMap(positions),value)))+'<small>'+esc(notice)+' · 자산·부채에서 기준일 확인</small>')
 if(q===1)body=stats+'<br>'+card('월별 거래 <small>금액을 눌러 수정</small>',tx||empty)
-if(q===2)body=grid([0,1].map(k=>card((k?'부채  ':'자산  ')+won(k?s.debt:s.assets),d.a.map(([n,v,t],i)=>t===k?row(esc(n)+(d.a[i][3]?'<br><small>예수금 '+won(s.b[i]-investment(d.a[i],m))+'</small>':''),btn(won(s.b[i])+' ›','edit(2,'+i+')')):'').join('')||empty)).join(''))+'<p>시작 잔액에 선택한 달 말까지의 거래를 반영해요. 잔액을 누르면 시작 금액과 이름을 수정할 수 있어요.</p>'
+if(q===2)body=grid([0,1].map(k=>card((k?'부채  ':'자산  ')+won(k?s.debt:s.assets),d.a.map(([n,v,t],i)=>t===k?row(esc(n)+(d.a[i][3]?'<br><small>'+cashLabel(d.a[i])+' '+won(s.b[i]-investment(d.a[i],m))+' · 종목 '+won(investment(d.a[i],m))+'</small>':''),btn(won(s.b[i])+' ›','edit(2,'+i+')')):'').join('')||empty)).join(''))+'<p>시작 잔액에 선택한 달 말까지의 거래를 반영해요. 잔액을 누르면 시작 금액과 이름을 수정할 수 있어요.</p>'
 if(q===2)body+=portfolio()
 if(q===3)body=card('계좌별 목표',goals||empty)
 if(q===4){let [a,b,c,y]=d.p,r=12*(a-b)+c;body=grid(card('예상 순자산', '<small>'+y+'년 후</small><h3>'+won(s.net+y*r)+'</h3>'+Array.from({length:y},(_,i)=>row(+m.slice(0,4)+i+1+'년 '+m.slice(5)+'월',won(s.net+(i+1)*r))).join(''))+card('계산 조건',['월 실수령액','월 소비·이자','연간 상여금','예측 기간'].map((n,i)=>row(n,i===3?y+'년':won(d.p[i]))).join('')+'<p>현재 순자산에 매년 '+won(r)+'씩 반영해요. 저축과 원금상환은 소비에서 제외하세요. 수익률과 물가 변동은 반영하지 않아요.</p>'))}
@@ -42,21 +42,27 @@ function edit(k,id=-1){
 if((k===1||k===3)&&!d.a.length){alert('먼저 계좌를 등록해 주세요.');go(2);return edit(2)}
 let arr=[null,d.t,d.a,d.g][k],r=k===4?d.p:arr[id]||[],names=d.a.map(a=>a[0]+(a[2]?' (부채)':'')),nums=['월 실수령액','월 소비·이자','연간 상여금','예측 기간 (1~30년)']
 function field(n,i,t='number',v='',min=0){let val=r[i]??v;return '<label>'+n+(Array.isArray(t)?'<select name=x'+i+'>'+t.map((a,j)=>'<option value='+j+(val===j?' selected':'')+'>'+esc(a)+'</option>').join('')+'</select>':'<input required name=x'+i+' type='+t+' value="'+esc(val)+'" '+(t==='number'?'min='+min+' max='+(k===4&&i===3?30:9999999999999):'maxlength=35')+'>')+'</label>'}
-form.innerHTML='<h2>'+['','거래','계좌','목표','계산 조건'][k]+'</h2>'+[null,field('거래일',0,'date',today().startsWith(m)?today():m+'-01')+field('유형',1,types)+field('항목명 (지출 구성 기준)',2,'text')+field('금액 (원)',3,'number','',1)+field('자산 계좌',4,names)+field('상대 계좌 (이체·상환·차입)',5,names),field('이름',0,'text')+field('시작 잔액 (원)',1,'number',0)+field('구분',2,['자산','부채'])+field('계좌 유형 (부채는 일반 선택)',3,kinds)+'<small>투자계좌 시작 잔액에는 예수금만 입력하세요. 보유 종목 평가액은 자동 합산됩니다.</small>',field('목표 이름',0,'text')+field('연결 계좌',1,names)+field('목표액 또는 상환 전 총원금',2,'number','',1),nums.map((n,i)=>field(n,i,'number',0,i===3?1:0)).join('')][k]+'<div class=flex>'+btn('취소','box.close()')+(id>=0?'<button type=button class="link down" id=del>삭제</button>':'')+'<button class=primary>저장</button></div>'
-let used=()=>k===2&&(positions(r).length||d.t.some(t=>t[4]===id||t[1]>1&&t[5]===id)||d.g.some(g=>g[1]===id))
+form.innerHTML='<h2>'+['','거래','계좌','목표','계산 조건'][k]+'</h2>'+[null,field('거래일',0,'date',today().startsWith(m)?today():m+'-01')+field('유형',1,types)+field('항목명 (지출 구성 기준)',2,'text')+field('금액 (원)',3,'number','',1)+field('자산 계좌',4,names)+field('상대 계좌 (이체·상환·차입)',5,names),field('이름',0,'text')+field('시작 잔액 (원)',1,'number',0)+field('구분',2,['자산','부채'])+field('계좌 유형 (부채는 일반 선택)',3,kinds)+'<small id=cashHelp></small>',field('목표 이름',0,'text')+field('연결 계좌',1,names)+field('목표액 또는 상환 전 총원금',2,'number','',1),nums.map((n,i)=>field(n,i,'number',0,i===3?1:0)).join('')][k]+'<div class=flex>'+btn('취소','box.close()')+(id>=0?'<button type=button class="link down" id=del>삭제</button>':'')+'<button class=primary>저장</button></div>'
+if(k===2&&form.elements){
+let type=form.elements.x3,amount=form.elements.x1,help=$('cashHelp')
+type.parentNode.after(amount.parentNode)
+type.onchange=()=>{let v=+type.value;amount.parentNode.firstChild.textContent=v?'시작 '+cashLabel([0,0,0,v])+' (원)':'시작 잔액 (원)'
+help.textContent=v?'현금만 입력하세요. 종목 평가액은 따로 합산합니다. 현금만 보유해도 저장할 수 있어요.':''
+};type.onchange()}
+let used=()=>k===2&&(positions(r).length||d.t.some(t=>t[4]===id||t[1]>1&&t[1]<5&&t[5]===id)||d.g.some(g=>g[1]===id))
 if(id>=0)$('del').onclick=()=>{if(used())return alert('연결된 거래나 목표가 있어요.');if(confirm('삭제할까요?')){arr.splice(id,1);if(k===2){for(let t of d.t){if(t[4]>id)t[4]--;if(t[5]>id)t[5]--}for(let g of d.g)if(g[1]>id)g[1]--}save()}}
 form.onsubmit=e=>{e.preventDefault();let a=Array.from(form.querySelectorAll('input,select'),el=>['date','text'].includes(el.type)?el.value.trim():+el.value)
 if(a.includes(''))return alert('이름을 입력하세요.')
-if(k===1){let [date,t,n,v,i,j]=a;if(d.a[i][2]||t>1&&(j===i||d.a[j][2]!==Number(t>2)))return alert('첫 계좌는 자산, 이체 상대는 다른 자산, 상환·차입 상대는 부채를 선택하세요.');m=date.slice(0,7)}
+if(k===1){let [date,t,n,v,i,j]=a;if(d.a[i][2]||t>1&&t<5&&(j===i||d.a[j][2]!==Number(t>2)))return alert('첫 계좌는 자산, 이체 상대는 다른 자산, 상환·차입 상대는 부채를 선택하세요.');m=date.slice(0,7)}
 if(used()&&a[2]!==r[2])return alert('연결된 계좌의 구분은 변경할 수 없어요.')
 if(k===2){
 if(a[2]&&a[3])return alert('부채는 일반 유형을 선택하세요.')
 if(positions(r).length&&r[3]!==a[3])return alert('종목이 있는 계좌의 유형은 변경할 수 없어요.')
-a.push(positions(r),r[5]||{});let i=id<0?arr.length:id;arr[i]=a;go(2);save();if(a[3]&&id<0)holding(i);return}
+a.push(positions(r),r[5]||{});let i=id<0?arr.length:id;arr[i]=a;go(2);save();return}
 if(k===4)d.p=a;else arr[id<0?arr.length:id]=a;save()};box.showModal()}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='moa-'+(demo?'sample-':'')+today()+'.json';a.click()}
 async function restore(el){try{let z=JSON.parse(await el.files[0].text()),num=v=>Number.isSafeInteger(v)&&v>=0,str=v=>typeof v==='string',idx=i=>num(i)&&!!z.a[i]
-if(!z.a.every(validAccount)||!z.a.every(([n,v,k])=>str(n)&&num(v)&&[0,1].includes(k))||!z.t.every(([h,k,n,v,i,j])=>str(h)&&/^\d{4}-\d\d-\d\d$/.test(h)&&num(k)&&k<5&&str(n)&&num(v)&&idx(i)&&num(j)&&(k<2||idx(j)))||!z.g.every(([n,i,v])=>str(n)&&idx(i)&&num(v)&&v)||z.p.length!==4||!z.p.every(num)||!z.p[3]||z.p[3]>30)throw Error()
+if(!z.a.every(validAccount)||!z.a.every(([n,v,k])=>str(n)&&num(v)&&[0,1].includes(k))||!z.t.every(([h,k,n,v,i,j])=>str(h)&&/^\d{4}-\d\d-\d\d$/.test(h)&&num(k)&&k<7&&str(n)&&num(v)&&idx(i)&&num(j)&&(k<2||k>=5||idx(j)))||!z.g.every(([n,i,v])=>str(n)&&idx(i)&&num(v)&&v)||z.p.length!==4||!z.p.every(num)||!z.p[3]||z.p[3]>30)throw Error()
 if(confirm('현재 '+(demo?'예시':'개인')+' 장부 전체를 백업 내용으로 교체할까요?')){d=z;save()}}catch{alert('모아 백업 파일을 확인해 주세요.')}}
 const kinds=['일반 자산','NH투자증권 · 일반','NH투자증권 · IRP','가상자산 지갑'],markets=['국내 주식','국내 상장 ETF','가상자산','기타 상품 · 수동'],feeds=['FDR · KRX','ETF 공개 자료','업비트 KRW','직접 입력']
 const positions=a=>a[4]||[],value=h=>h.qty*h.price,cost=h=>h.qty*h.avg,total=(a,fn)=>a.reduce((s,h)=>s+fn(h),0),prec=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:12}),cur=()=>today().slice(0,7)
@@ -112,13 +118,24 @@ try{let key='moaFinance1'+demo,raw=localStorage[key];if(raw!==savedRaw){notice='
 if(!box.open)go(page)
 }
 let savedRaw=null
+function cashLabel(a){return a[3]===3?'원화 잔액':'예수금'}
+function cashChange(i,amount){
+let a=d.a[i],label=cashLabel(a)
+form.innerHTML='<h2>'+esc(a[0])+' · '+label+' 수정</h2><p>기존 '+label+' '+won(amount)+'</p><label>변경 후 '+label+' (원)<input id=cashNow type=number min=0 step=1 max=9999999999999 required value="'+Math.max(0,amount)+'"></label><p id=delta></p><small>차액은 오늘 날짜로 기록되며 수입·지출에서 제외돼요. 다른 계좌에서 옮긴 돈은 거래 추가 → 이체로 기록하세요.</small><br><br><div class=flex>'+btn('취소','box.close()')+'<button class=primary>저장</button></div>'
+let input=$('cashNow')
+input.oninput=()=>{let diff=+input.value-amount;$('delta').textContent='잔액 변동  '+(diff>0?'+':'')+won(diff)}
+input.oninput()
+form.onsubmit=e=>{e.preventDefault();let diff=+input.value-amount;if(diff)d.t.push([today(),diff>0?5:6,label+' 조정',Math.abs(diff),i,0]);m=cur();save()}
+box.showModal()
+}
 function portfolio(){
+let now=calc(cur()),cash=d.a.map((a,i)=>a[3]?now.b[i]-investment(a,cur()):0),sum=cash.reduce((n,x)=>n+x,0)
 let all=d.a.flatMap(positions),v=total(all,value),c=total(all,cost)
-let summary='<div class=flex><div><small>종목 평가액 · 예수금 제외</small><h3>'+won(v)+'</h3></div><div><small>평가손익 · 매입액 '+won(c)+'</small><h2 class="'+(v>=c?'down':'up')+'">'+(v>c?'+':'')+won(v-c)+(c?' ('+((v-c)*100/c).toFixed(2)+'%)':'')+'</h2></div></div>'
-let accounts=d.a.map((a,i)=>!a[3]?'':'<div style="border-top:1px solid #dde5ea;padding-top:16px;margin:18px 0"><div class=flex><div><b>'+esc(a[0])+'</b> <em>'+kinds[a[3]]+'</em></div>'+btn('＋ 종목 추가','holding('+i+')','primary')+'</div>'+positions(a).map((h,j)=>{
+let summary='<div style="background:#edf8f5;padding:14px;border-radius:12px;margin-bottom:14px" class=flex><div><small>투자계좌 총액</small><h3>'+won(sum+d.a.reduce((n,a)=>n+investment(a,cur()),0))+'</h3></div><div><small>현금 합계</small><h3>'+won(sum)+'</h3></div></div><div class=flex><div><small>종목 평가액 · 현금 제외</small><h3>'+won(v)+'</h3></div><div><small>평가손익 · 매입액 '+won(c)+'</small><h2 class="'+(v>=c?'down':'up')+'">'+(v>c?'+':'')+won(v-c)+(c?' ('+((v-c)*100/c).toFixed(2)+'%)':'')+'</h2></div></div>'
+let accounts=d.a.map((a,i)=>!a[3]?'':'<div style="border-top:1px solid #dde5ea;padding-top:16px;margin:18px 0"><div class=flex><div><b>'+esc(a[0])+'</b> <em>'+kinds[a[3]]+'</em></div>'+btn('＋ 종목 추가','holding('+i+')','primary')+'</div><div style="padding:14px 0" class=flex><div><small>'+cashLabel(a)+'</small><br><b>'+won(cash[i])+'</b> '+btn('수정','cashChange('+i+','+cash[i]+')','link up')+'</div><div><small>종목 평가액</small><br><b>'+won(investment(a,cur()))+'</b></div><div><small>계좌 총액</small><br><b>'+won(now.b[i])+'</b></div></div>'+positions(a).map((h,j)=>{
 let gain=value(h)-cost(h)
 return row('<b>'+esc(h.name)+'</b> '+esc(h.code)+'<br><small>'+markets[h.type]+' · '+prec(h.qty)+(h.type===2?'개':'주/좌')+' × '+prec(h.price)+'원<br>평단 '+prec(h.avg)+'원 · '+(h.manual?'직접 입력':feeds[h.type])+' '+esc(h.asof)+(h.type!==3&&(fault[h.type]||last[h.type]&&!cache[h.type].has(h.code))?' · 조회 실패':'')+'</small>','<div style="text-align:right">'+btn(won(value(h))+' ›','holding('+i+','+j+')')+'<br><small class="'+(gain>=0?'down':'up')+'">'+(gain>0?'+':'')+won(gain)+'</small></div>')}).join('')+'</div>').join('')
-return '<br>'+card('보유 종목 · 현재 '+btn('↻ 시세 갱신','refresh(true)')+' <small aria-live=polite>'+esc(notice)+'</small>',summary+(accounts||'<p>계좌 추가에서 NH투자증권 일반·IRP 또는 가상자산 지갑을 선택하세요.</p>')+'<p>주식은 FinanceData KRX, ETF는 kts4u1/ETF의 공개 자료를 15분마다 확인합니다. 실시간 체결가와 다를 수 있어요. 가상자산은 업비트 원화 기준으로 30초마다 조회합니다. 화면이 열려 있을 때만 갱신돼요.</p><small>잔고를 직접 등록하는 방식입니다. 매수·매도 후 수량, 평단과 예수금을 각각 수정하세요. 과거 월에는 해당 월에 저장한 마지막 종목 평가액만 포함합니다.</small>')}
+return '<br>'+card('보유 종목 · 현재 '+btn('↻ 시세 갱신','refresh(true)')+' <small aria-live=polite>'+esc(notice)+'</small>',summary+(accounts||'<p>계좌 추가에서 NH투자증권 일반·IRP 또는 가상자산 지갑을 선택하세요.</p>')+'<p>주식은 FinanceData KRX, ETF는 kts4u1/ETF의 공개 자료를 15분마다 확인합니다. 실시간 체결가와 다를 수 있어요. 가상자산은 업비트 원화 기준으로 30초마다 조회합니다. 화면이 열려 있을 때만 갱신돼요.</p><small>잔고를 직접 등록하는 방식입니다. 매수·매도 후 수량, 평단과 현금 잔액을 각각 수정하세요. 평가손익은 종목만 기준으로 계산합니다. 과거 월에는 해당 월에 저장한 마지막 종목 평가액만 포함합니다.</small>')}
 function holding(i,j=-1){
 let a=d.a[i],h=positions(a)[j],opts=a[3]===3?[2]:[0,1,3]
 form.innerHTML='<h2>'+esc(a[0])+' · 종목 '+(h?'수정':'등록')+'</h2><label>상품<select id=market>'+opts.map(t=>'<option value="'+t+'" '+(h?.type===t?'selected':'')+'>'+markets[t]+'</option>').join('')+'</select></label><label>종목코드 또는 코인 심볼<input id=symbol required maxlength=20 placeholder="005930 / 360750 / BTC" value="'+esc(h?.code||'')+'"></label>'+btn('시세 조회','void 0','lookup')+' <small id=feedback></small><label>종목명<input id=security maxlength=60 value="'+esc(h?.name||'')+'"></label>'+[['qty','보유 수량'],['avg','평균 매입단가 (원)'],['price','평가 단가 (원) · 조회 실패 시 직접 입력']].map(([k,n])=>'<label>'+n+'<input id='+k+' type=number step=any min=0 max=9999999999999 '+(k==='price'?'':'required')+' value="'+(h?.[k]??'')+'"></label>').join('')+'<div class=flex>'+btn('취소','box.close()')+(h?'<button type=button id=removeH class="down link">삭제</button>':'')+'<button class=primary>저장</button></div>'
