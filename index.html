@@ -15,7 +15,7 @@ if(!Array.isArray(a)||a.length!==6||!Array.isArray(a[4])||a[4].length)return a
 let [n,b,t,v,h,p]=a
 if((t===0&&[0,1].includes(b)&&Number.isSafeInteger(v)&&v>3)||(b===0&&[2,3].includes(t)&&v===0))return [n,v,b,t,h,p]
 return a}
-function load(){m=demo?'2026-12':today().slice(0,7);d=JSON.parse(localStorage['moaFinance1'+demo]||'null')||(demo?seed():{a:[],t:[],g:[],p:[0,0,0,3]});savedRaw=localStorage.getItem('moaFinance1'+demo);notice='';d.a=d.a.map(repairAccount);go(0);refresh()}
+function load(){m=demo?'2026-12':today().slice(0,7);d=JSON.parse(localStorage['moaFinance1'+demo]||'null')||(demo?seed():{a:[],t:[],g:[],p:[0,0,0,3]});savedRaw=localStorage.getItem('moaFinance1'+demo);notice='';last.fill(0);d.a=d.a.map(repairAccount);go(0);refresh()}
 function save(){snapshot();try{if(localStorage.getItem('moaFinance1'+demo)!==savedRaw){alert('다른 탭에서 변경되었어요. 새로고침 후 다시 시도하세요.');return}localStorage['moaFinance1'+demo]=JSON.stringify(d);savedRaw=JSON.stringify(d)}catch{alert('저장 실패 · JSON 백업을 받아 주세요.')}box.close();go(page)}
 const pension=a=>a[3]===2||a[3]===4,included=a=>!pension(a)||a[6]!==false
 function pensionCheck(i,a){return '<label class="pcheck"><input type="checkbox" '+(included(a)?'checked ':'')+(i<0?'id="pInclude"':'onchange="d.a['+i+'][6]=this.checked;save()"')+'>자산 합계에 포함</label>'}
@@ -45,7 +45,7 @@ let stats=grid([['순자산',s.net,'전월 대비 '+(diff>0?'+':'')+won(diff)],[
 let body=''
 if(!q)body=stats+grid(card('순자산 추이 <small style="float:right">최근 6개월 · 만원</small>',chart())+card('지출 구성',donut(s)))+grid(card('최근 거래 '+btn('전체 보기 ›','go(1)'),tx||empty)+card('재무 목표 '+btn('관리 ›','go(3)'),goals||empty))
 if(!q&&d.a.some(a=>pension(a)&&!included(a)))body+='<p>연금계좌 '+won(s.b.reduce((n,x,i)=>n+(included(d.a[i])?0:x),0))+' 제외 · '+btn('포함 설정','go(2)')+'</p>'
-if(!q&&d.a.some(a=>included(a)&&positions(a).length))body+='<br>'+card('보유 종목 · 현재 '+btn('관리 ›','go(2)'),row('평가액',won(total(d.a.filter(included).flatMap(positions),value)))+'<small>'+esc(notice)+' · 자산·부채에서 기준일 확인</small>')
+if(!q&&d.a.some(a=>included(a)&&positions(a).length))body+='<br>'+card('보유 종목 · 현재 '+btn('관리 ›','go(2)')+' '+refreshButton(),row('평가액',won(total(d.a.filter(included).flatMap(positions),value)))+'<small>'+esc(notice)+' · 자산·부채에서 기준일 확인</small>')
 if(q===1)body=stats+'<br>'+card('월별 거래 <small>금액을 눌러 수정</small>',tx||empty)
 if(q===2)body=grid([0,1].map(k=>card((k?'부채  ':'자산 합계  ')+won(k?s.debt:s.assets),d.a.map(([n,v,t],i)=>t===k&&!pension(d.a[i])?row(esc(n)+(!k&&!d.a[i][3]?'<br><small>'+kinds[bank(d.a[i])?.type||0]+'</small>':'')+(d.a[i][3]?'<br><small>'+cashLabel(d.a[i])+' '+won(s.b[i]-investment(d.a[i],m))+' · 종목 '+won(investment(d.a[i],m))+'</small>':''),btn(won(s.b[i])+' · 수정','edit(2,'+i+')')):'').join('')||(k?empty:'<p>일반 계좌가 없어요.</p>'))).join(''))+pensionPanel(s)+'<p>시작 잔액에 선택한 달 말까지의 거래를 반영해요. 수정 버튼에서 시작 금액과 계좌 이름을 변경할 수 있어요.</p>'
 if(q===2)body+=bankPanel()+portfolio()
@@ -142,11 +142,11 @@ if(a.length===3)return true
 return a[3]<5&&kinds.includes(kinds[a[3]])&&Number.isInteger(a[3])&&(!a[3]||!a[2])&&Array.isArray(a[4])&&a[4].every(h=>Number.isInteger(h.type)&&markets[h.type]&&typeof h.code==='string'&&typeof h.name==='string'&&typeof h.asof==='string'&&[h.qty,h.avg,h.price].every(n=>Number.isFinite(n)&&n>=0)&&h.qty>0&&h.price>0)&&!!a[5]&&typeof a[5]==='object'&&!Array.isArray(a[5])&&Object.values(a[5]).every(Number.isSafeInteger)}
 const last=[0,0,0],cache=[new Map(),new Map(),new Map()],fault=[false,false,false]
 let busy=false,notice=''
-async function readURL(url,json=true){let r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000),cache:'no-cache'});if(!r.ok)throw Error(String(r.status));return json?r.json():r.text()}
+async function readURL(url,json=true,timeout=9000){let r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(timeout),cache:'no-store'});if(!r.ok)throw Error(String(r.status));return json?r.json():r.text()}
 async function quotes(t,force=false){
 if(t===3)return
-if(t===2&&Date.now()-last[t]<10500)return
-if(!force&&Date.now()-last[t]<(t===2?28000:900000))return
+
+
 let next=new Map()
 function put(code,name,price,date){if(typeof code==='string'&&name&&Number(price)>0&&Number.isFinite(+price)&&date&&date.slice(0,10)<=today())next.set(code,{price:+price,name,asof:date})}
 if(t===2){
@@ -167,20 +167,96 @@ let lines=csv.split('\n'),keys=lines.shift().trim().split(',')
 for(let line of lines){let f=line.split(',');if(f.length===keys.length)put(f[keys.indexOf('Code')],f[keys.indexOf('Name')],f[keys.indexOf('Close')],date)}
 }}
 if(!next.size)throw Error()
-cache[t]=next;last[t]=Date.now();fault[t]=false
+cache[t]=next;fault[t]=false
 }
+const PERIOD=900000, stamp=(ms=Date.now())=>new Date(ms+32400000).toISOString().slice(0,19).replace('T',' ')
+let upbitAfter=0
+const navURL=k=>'https://polling.finance.naver.com/api/realtime/domestic/stock/'+encodeURIComponent(k)
+function parseCurrent(data,k){
+let y=data?.datas?.find(s=>s.itemCode===k),price=Number(String(y?.closePrice).replaceAll(',','')),ms=Date.parse(y?.localTradedAt)
+if(!(price>0&&Number.isFinite(price)&&Number.isFinite(ms)&&ms<=Date.now()+60000&&typeof y.stockName==='string'))throw Error('시세 확인 불가')
+return {name:y.stockName,price,asof:stamp(ms),source:'네이버 금융',checked:stamp()}
+}
+async function current(t,codes,force){
+let result=new Map(),missing=[]
+if(t===2&&Date.now()<upbitAfter)return result
+if(t!==2){
+let work=[...new Set(codes)]
+async function worker(){
+while(work.length){
+let k=work.shift()
+try{
+if(!/^[A-Z0-9]{6}$/.test(k))throw Error()
+result.set(k,parseCurrent(await readURL(navURL(k),true,4500),k))
+}catch{missing.push(k)}
+}}
+await Promise.all(Array.from({length:Math.min(3,work.length)},worker))
+}else{missing=codes;upbitAfter=Date.now()+10500}
+if(missing.length){
+try{await quotes(t,true)
+for(let k of missing){
+let v=cache[t].get(k)
+if(v)result.set(k,{...v,source:feeds[t],fallback:t!==2,checked:stamp()})
+}}catch{fault[t]=true}}
+return result
+}
+function newer(x,h){
+if(!x)return false
+if(h.manual)return !x.fallback||x.asof>h.asof.slice(0,10)
+return x.asof>=h.asof
+}
+function applyQuote(h,x){
+if(!newer(x,h)){h.issue=x?'더 오래된 자료 · 기존 가격 유지':'조회 실패 · 기존 가격 유지';h.attempt=stamp();return false}
+Object.assign(h,{price:x.price,asof:x.asof,source:x.source,applied:stamp(),manual:false,fallback:!!x.fallback,issue:'',attempt:stamp()})
+return true
+}
+function quoteHelp(i,j){
+let book=d,h=d.a[i][4][j]
+if(h.type>1||!/^[A-Z0-9]{6}$/.test(h.code))return
+form.innerHTML='<h2>'+esc(h.name)+' · 시세 직접 확인</h2><p>자동 연결이 어려울 때 사용할 수 있어요. 아래 링크에서 종목별 응답을 전체 복사해 붙여넣으세요. 종목코드와 기준 시각을 확인한 후 가격만 반영합니다.</p><a class=up href="'+navURL(h.code)+'" target=_blank rel="noopener noreferrer">네이버 금융 '+esc(h.code)+' 시세 열기 ↗</a><label>시세 응답<textarea id=priceJSON rows=4 style="width:100%" maxlength=80000></textarea></label><p id=quotePreview></p><div class=flex>'+btn('취소','box.close()')+'<button class=primary disabled id=confirmPrice>현재가 반영</button></div>'
+let candidate=null
+$('priceJSON').oninput=()=>{
+try{let x=parseCurrent(JSON.parse($('priceJSON').value),h.code);if(!newer(x,h))throw Error()
+candidate=x;$('quotePreview').textContent=x.name+' · '+won(x.price)+' · '+x.asof}
+catch{candidate=null;$('quotePreview').textContent='응답 형식, 종목코드 또는 기준 시각을 확인하세요.'}
+$('confirmPrice').disabled=!candidate}
+form.onsubmit=e=>{e.preventDefault();if(d===book&&candidate&&newer(candidate,h)){applyQuote(h,candidate);notice='직접 확인한 시세 반영 · '+h.applied;save()}}
+box.showModal()
+}
+
+function details(h){
+let day=h.asof.length===10,src=h.manual?'직접 입력':h.source||feeds[h.type]
+return '<br>'+esc(src)+(h.fallback?' · 대체 자료':'')+'<br>가격 기준 '+esc(h.asof)+(day?' (시각 미제공)':'')+'<br>마지막 반영 '+esc(h.applied||'기록 없음')+(h.issue?'<br><span class=down>'+esc(h.issue)+' · '+esc(h.attempt)+'</span>':'')
+}
+function refreshButton(){return '<button type=button class=primary '+(busy?'disabled':'')+' onclick="refresh(true)">'+(busy?'조회 중…':'↻ 현재가 새로고침')+'</button>'}
 async function refresh(force=false){
 let hs=d.a.flatMap(positions).filter(h=>h.type!==3),book=d
-if(!hs.length||busy||document.hidden)return
+if(busy||document.hidden)return
+if(!hs.length){if(force){notice='자동 조회할 종목이 없어요.';go(page)}return}
+let typesInBook=[...new Set(hs.map(h=>h.type))].filter(t=>force||Date.now()-last[t]>=PERIOD)
+if(!typesInBook.length)return
+let wait=typesInBook.includes(2)&&Date.now()<upbitAfter
+if(wait)typesInBook=typesInBook.filter(t=>t!==2)
+let msg=wait?'업비트 요청 간격 제한 · 잠시 후 재시도':''
+if(!typesInBook.length){notice=msg;if(!box.open)go(page);return}
 busy=true;notice='시세 확인 중…';if(!box.open)go(page)
-await Promise.all([...new Set(hs.map(h=>h.type))].map(async t=>{try{await quotes(t,force)}catch{fault[t]=true}}))
-busy=false
-if(book!==d){notice='';return}
-let bad=0
-for(let h of hs){let x=cache[h.type].get(h.code)
-if(!x||fault[h.type]||(!h.manual&&x.asof<h.asof)){bad++;continue}
-Object.assign(h,{price:x.price,asof:x.asof,manual:false})}
-notice=(bad?bad+'개 조회 실패 · 기존 가격 유지':'시세 확인 완료')+' · '+new Date().toLocaleTimeString('ko-KR')
+let bad=0,alt=0,ok=0
+try{
+await Promise.all(typesInBook.map(async t=>{
+let group=hs.filter(h=>h.type===t)
+last[t]=Date.now()
+let rows=await current(t,group.map(h=>h.code),force)
+if(book!==d)return
+for(let h of group){
+let x=rows.get(h.code)
+if(!applyQuote(h,x))bad++
+else if(x.fallback)alt++
+else ok++
+}
+}))
+}finally{busy=false}
+if(book!==d){notice='';if(!box.open)go(page);return}
+notice=[stamp(),'반영 '+ok+'건',alt?'대체 자료 '+alt+'건':'',bad?'반영 실패 · 기존 가격 유지 '+bad+'건':'',msg].filter(Boolean).join(' · ')
 snapshot()
 try{let key='moaFinance1'+demo,raw=localStorage.getItem(key);if(raw!==savedRaw){notice='다른 탭에서 변경됨 · 새로고침 필요'}else{localStorage[key]=JSON.stringify(d);savedRaw=localStorage[key]}}catch{notice='저장 실패 · 백업 필요'}
 if(!box.open)go(page)
@@ -202,8 +278,8 @@ let all=d.a.filter(included).flatMap(positions),v=total(all,value),c=total(all,c
 let summary='<div style="background:#edf8f5;padding:14px;border-radius:12px;margin-bottom:14px" class=flex><div><small>투자계좌 총액'+(d.a.some(a=>!included(a))?' · 제외 설정 반영':'')+'</small><h3>'+won(sum+d.a.filter(included).reduce((n,a)=>n+investment(a,cur()),0))+'</h3></div><div><small>현금 합계</small><h3>'+won(sum)+'</h3></div></div><div class=flex><div><small>종목 평가액 · 현금 제외</small><h3>'+won(v)+'</h3></div><div><small>평가손익 · 매입액 '+won(c)+'</small><h2 class="'+(v>=c?'down':'up')+'">'+(v>c?'+':'')+won(v-c)+(c?' ('+((v-c)*100/c).toFixed(2)+'%)':'')+'</h2></div></div>'
 let accounts=d.a.map((a,i)=>!a[3]?'':'<div style="border-top:1px solid #dde5ea;padding-top:16px;margin:18px 0"><div class=flex><div><b>'+esc(a[0])+'</b> <em>'+kinds[a[3]]+'</em>'+(included(a)?'':' <small>합계 제외</small>')+'</div>'+btn('＋ 종목 추가','holding('+i+')','primary')+'</div><div style="padding:14px 0" class=flex><div><small>'+cashLabel(a)+'</small><br><b>'+won(cash[i])+'</b> '+btn('수정','cashChange('+i+','+cash[i]+')','link up')+'</div><div><small>종목 평가액</small><br><b>'+won(investment(a,cur()))+'</b></div><div><small>계좌 총액</small><br><b>'+won(now.b[i])+'</b></div></div>'+positions(a).map((h,j)=>{
 let gain=value(h)-cost(h)
-return row('<b>'+esc(h.name)+'</b> '+esc(h.code)+'<br><small>'+markets[h.type]+' · '+prec(h.qty)+(h.type===2?'개':'주/좌')+' × '+prec(h.price)+'원<br>평단 '+prec(h.avg)+'원 · '+(h.manual?'직접 입력':feeds[h.type])+' '+esc(h.asof)+(h.type!==3&&(fault[h.type]||last[h.type]&&!cache[h.type].has(h.code))?' · 조회 실패':'')+'</small>','<div style="text-align:right">'+btn(won(value(h))+' ›','holding('+i+','+j+')')+'<br><small class="'+(gain>=0?'down':'up')+'">'+(gain>0?'+':'')+won(gain)+'</small></div>')}).join('')+'</div>').join('')
-return '<br>'+card('보유 종목 · 현재 '+btn('↻ 시세 갱신','refresh(true)')+' <small aria-live=polite>'+esc(notice)+'</small>',summary+(accounts||'<p>계좌 추가에서 연금계좌, NH투자증권 일반·IRP 또는 가상자산 지갑을 선택하세요.</p>')+'<p>주식은 FinanceData KRX, ETF는 kts4u1/ETF의 공개 자료를 15분마다 확인합니다. 실시간 체결가와 다를 수 있어요. 가상자산은 업비트 원화 기준으로 30초마다 조회합니다. 화면이 열려 있을 때만 갱신돼요.</p><small>잔고를 직접 등록하는 방식입니다. 매수·매도 후 수량, 평단과 현금 잔액을 각각 수정하세요. 평가손익은 종목만 기준으로 계산합니다. 과거 월에는 해당 월에 저장한 마지막 종목 평가액만 포함합니다.</small>')}
+return row('<b>'+esc(h.name)+'</b> '+esc(h.code)+'<br><small>'+markets[h.type]+' · '+prec(h.qty)+(h.type===2?'개':'주/좌')+' × '+prec(h.price)+'원<br>평단 '+prec(h.avg)+'원'+details(h)+'</small>'+(h.type<2&&(h.fallback||h.issue||!h.source)&&/^[A-Z0-9]{6}$/.test(h.code)?'<br>'+btn('시세 직접 확인','quoteHelp('+i+','+j+')','link up'):''),'<div style="text-align:right">'+btn(won(value(h))+' ›','holding('+i+','+j+')')+'<br><small class="'+(gain>=0?'down':'up')+'">'+(gain>0?'+':'')+won(gain)+'</small></div>')}).join('')+'</div>').join('')
+return '<br>'+card('보유 종목 · 현재 '+refreshButton()+' <small aria-live=polite>'+esc(notice)+'</small>',summary+(accounts||'<p>계좌 추가에서 연금계좌, NH투자증권 일반·IRP 또는 가상자산 지갑을 선택하세요.</p>')+'<p>화면을 보는 동안 15분 간격으로 자동 조회 · 한국 시간 기준. 주식과 ETF는 네이버 금융에 종목코드만 요청합니다. 연결 실패 시 FinanceData KRX 또는 kts4u1/ETF 자료를 사용합니다. 가상자산은 업비트 원화 기준입니다. 마지막 반영은 앱이 가격을 적용한 시간이며 체결 시각과 다를 수 있어요.</p><small>잔고를 직접 등록하는 방식입니다. 매수·매도 후 수량, 평단과 현금 잔액을 각각 수정하세요. 평가손익은 종목만 기준으로 계산합니다. 과거 월에는 해당 월에 저장한 마지막 종목 평가액만 포함합니다.</small>')}
 function holding(i,j=-1){
 let a=d.a[i],h=positions(a)[j],opts=a[3]===3?[2]:[0,1,3]
 form.innerHTML='<h2>'+esc(a[0])+' · 종목 '+(h?'수정':'등록')+'</h2><label>상품<select id=market>'+opts.map(t=>'<option value="'+t+'" '+(h?.type===t?'selected':'')+'>'+markets[t]+'</option>').join('')+'</select></label><label>종목코드 또는 코인 심볼<input id=symbol required maxlength=20 placeholder="005930 / 360750 / BTC" value="'+esc(h?.code||'')+'"></label>'+btn('시세 조회','void 0','lookup')+' <small id=feedback></small><label>종목명<input id=security maxlength=60 value="'+esc(h?.name||'')+'"></label>'+[['qty','보유 수량'],['avg','평균 매입단가 (원)'],['price','평가 단가 (원) · 조회 실패 시 직접 입력']].map(([k,n])=>'<label>'+n+'<input id='+k+' type=number step=any min=0 max=9999999999999 '+(k==='price'?'':'required')+' value="'+(h?.[k]??'')+'"></label>').join('')+'<div class=flex>'+btn('취소','box.close()')+(h?'<button type=button id=removeH class="down link">삭제</button>':'')+'<button class=primary>저장</button></div>'
@@ -212,9 +288,11 @@ function clearQuote(){q=null;$('price').value='';$('security').value='';feedback
 $('market').onchange=$('symbol').oninput=clearQuote;$('price').oninput=()=>q=null
 async function lookup(){let t=type(),k=code();if(t===3){feedback.textContent='직접 평가 단가를 입력하세요.';return}
 feedback.textContent='조회 중…'
-try{await quotes(t);let x=cache[t].get(k);if(!x||fault[t])throw Error()
+if(t===2&&Date.now()<upbitAfter){feedback.textContent='업비트 · '+Math.ceil((upbitAfter-Date.now())/1000)+'초 후 다시 조회하세요.';return}
+try{let x=(await current(t,[k],true)).get(k);if(!x)throw Error()
+if(q&&!newer(x,q)){feedback.textContent='더 오래된 자료 · 기존 가격 유지';return}
 if(!feedback.isConnected||k!==code()||t!==type())return
-q=x;$('price').value=x.price;$('security').value=x.name;feedback.textContent=x.asof+' · '+prec(x.price)+'원'}catch{feedback.textContent='조회 불가 · 코드 확인 또는 단가 직접 입력'}}
+q=x;$('price').value=x.price;$('security').value=x.name;feedback.textContent=x.source+(x.fallback?' · 대체 자료 ':' ')+x.asof+' · '+prec(x.price)+'원'}catch{feedback.textContent='조회 불가 · 코드 확인 또는 단가 직접 입력'}}
 form.querySelector('.lookup').onclick=lookup
 if(h)$('removeH').onclick=()=>{if(confirm('이 보유 종목을 삭제할까요?')){a[4].splice(j,1);save()}}
 form.onsubmit=async e=>{e.preventDefault()
@@ -223,11 +301,11 @@ if(!feedback.isConnected||!box.open)return
 let k=code(),t=type(),qty=+$('qty').value,avg=+$('avg').value,price=+$('price').value
 if(!k||!(qty>0&&price>0)||!Number.isSafeInteger(Math.round(qty*price))||!Number.isSafeInteger(Math.round(qty*avg)))return feedback.textContent='코드, 수량 및 평가 단가를 확인하세요.'
 if(positions(a).some((v,l)=>v.code===k&&l!==j))return feedback.textContent='같은 계좌에 이미 등록된 종목이에요.'
-a[4][j<0?a[4].length:j]={code:k,type:t,qty,avg,price,name:$('security').value.trim()||k,manual:!q,asof:q?.asof||today()}
+a[4][j<0?a[4].length:j]={code:k,type:t,qty,avg,price,name:$('security').value.trim()||k,manual:!q,asof:q?.asof||stamp(),source:q?.source||'',fallback:!!q?.fallback,applied:q===h&&q?q.applied||'':stamp(),issue:q?.issue||'',attempt:q?.attempt||''}
 m=cur();save();refresh()}
 box.showModal()
 }
-setInterval(()=>{if(!box.open&&!document.hidden&&d.a.some(a=>positions(a).some(h=>h.type!==3&&Date.now()-last[h.type]>(h.type===2?28000:900000))))refresh()},30000)
+setInterval(()=>{if(!box.open&&!document.hidden&&d.a.some(a=>positions(a).some(h=>h.type!==3&&Date.now()-last[h.type]>=PERIOD)))refresh()},10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!box.open)refresh()})
 
 load()
